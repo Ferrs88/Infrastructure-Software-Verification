@@ -1,0 +1,28 @@
+{
+    "source": {
+        "type": "github",
+        "repository": "https://github.com/tlaplus/Examples",
+        "commit": "59fd4c8af32d7e4d6787a5547a8955a0e0aa893e",
+        "paths": [
+            "specifications/transaction_commit/TwoPhase.tla",
+            "specifications/transaction_commit/TwoPhase.cfg",
+            "specifications/transaction_commit/TCommit.tla"
+        ]
+    },
+    "verifier": {
+        "name": "tlc",
+        "version": "1.7.4"
+    },
+    "verification": {
+        "name": "Two-phase commit from GitHub",
+        "entrypoint": "specifications/transaction_commit/TwoPhase.tla",
+        "config": "specifications/transaction_commit/TwoPhase.cfg"
+    },
+    "resources": {
+        "cpu_min": 1,
+        "cpu_max": 1,
+        "memory_min_mb": 1024,
+        "memory_max_mb": 1024,
+        "timeout_seconds": 120
+    }
+}

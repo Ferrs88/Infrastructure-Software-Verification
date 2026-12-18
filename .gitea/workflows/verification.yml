@@ -1,0 +1,17 @@
+name: Verification
+on:
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: verification-ci
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Submit verification and collect report
+        env:
+          VERIFY_VERSION: ${{ vars.VERIFY_VERSION }}
+          VERIFY_URL: ${{ vars.VERIFY_URL }}
+          VERIFY_API_KEY: ${{ secrets.VERIFY_API_KEY }}
+        run: python3 scripts/verify.py examples/epoch-counter-batch.json --version "${VERIFY_VERSION:-default}" --output verification-report.json
+      - name: Print report summary
+        if: always()
+        run: python3 -c 'import json; from pathlib import Path; p=Path("verification-report.json"); r=json.loads(p.read_text()) if p.exists() else {}; print(json.dumps({k:r.get(k) for k in ("batch_id","conclusion","performance")}, indent=2))'

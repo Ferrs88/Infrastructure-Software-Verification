@@ -1,0 +1,6 @@
+{
+  "source": {"type": "builtin", "name": "memory-retry"},
+  "verifier": {"name": "memory-experiment", "version": "dev"},
+  "verification": {"name": "Memory retry experiment", "entrypoint": "MemoryExperiment.tla"},
+  "resources": {"cpu_min": 1, "cpu_max": 1, "memory_min_mb": 256, "memory_max_mb": 512, "timeout_seconds": 90}
+}

@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:16
+    env_file: ./env/db.env
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+  controller:
+    build: ./controller
+    env_file: ./env/controller.env
+    ports:
+      - "127.0.0.1:${CONTROLLER_PORT:-8000}:8000"
+    depends_on:
+      - db
+    restart: unless-stopped
+  runner:
+    build: ./runner
+    env_file: ./env/runner.env
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./verifiers:/opt/verifiers:ro
+    depends_on:
+      - controller
+    restart: unless-stopped
+volumes:
+  postgres-data:

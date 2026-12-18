@@ -1,0 +1,494 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Verification - Runs</title>
+		<link rel="stylesheet" href="/static/style.css" />
+	</head>
+	<body data-csrf="{{ csrf_token }}" data-role="{{ user.role }}" data-username="{{ user.name }}">
+		<header class="siteHeader">
+			<div class="brand"><strong>Verification</strong></div>
+			<nav class="siteNav" aria-label="Workspace">
+				<button type="button" data-nav="runs" class="navActive">Runs</button>
+				<button type="button" data-nav="new">New batch</button>
+				<button type="button" data-nav="runners">Runners</button>
+				<button type="button" data-nav="metrics">Metrics</button>
+				<button type="button" data-nav="verifiers">Verifiers</button>
+				{% if user.role == 'admin' %}<button type="button" data-nav="access">Access</button>{% endif %}
+				<button type="button" data-nav="integrations">API &amp; CI</button>
+			</nav>
+			<div class="identity">
+				<span>{{ user.name }} - {{ user.role }}</span>
+				<form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}" /><button class="signOut">Sign out</button></form>
+			</div>
+		</header>
+		<main>
+			<div class="pageHeading">
+				<div>
+					<h2 id="pageTitle">Runs</h2>
+					<p id="pageDescription">Submitted batches and their verification results.</p>
+				</div>
+				<button type="button" class="primary" id="quickNew">New batch</button>
+			</div>
+			<section class="summary" id="summary" data-section="runs">
+				<div class="card">Loading status...</div>
+			</section>
+
+			<section class="card" id="jobPanel" data-section="new">
+				<h2>New batch</h2>
+				<p class="muted">Choose a verifier and source. One batch can contain several configurations or parameter combinations.</p>
+				<form id="jobForm">
+					<label>Batch name (optional)<input id="batchName" maxlength="100" placeholder="BEEFY - MultipleActiveRounds, epochs 1 to 10" /></label>
+					<div class="fields">
+						<label>Verifier<select id="verifier"></select></label>
+						<label
+							>Source<select id="sourceType">
+								<option value="builtin">Built-in test</option>
+								<option value="inline">Local files</option>
+								<option value="github">GitHub</option>
+							</select></label
+						>
+					</div>
+					<div id="builtinSource">
+						<label>Test<select id="builtinTest"></select></label>
+					</div>
+					<div id="inlineSource" hidden>
+						<div id="dropZone" class="drop">Drop .tla / .cfg / .qnt files here, or click to choose<input id="files" type="file" multiple hidden /></div>
+						<div id="fileNames"></div>
+					</div>
+					<div id="githubSource" class="toolSettings" hidden>
+						<div class="flagToolbar">
+							<h3>Import from GitHub</h3>
+							<button type="button" id="twoPhaseExample">Load two-phase commit example</button>
+						</div>
+						<div class="fields">
+							<label>Link to a file or folder at a commit<input id="githubLink" placeholder="https://github.com/owner/repo/blob/commit/Model.tla" /></label>
+							<label>Model filename for a folder link<input id="githubFilename" placeholder="Model.tla" /></label>
+						</div>
+						<button id="applyGitHubLink" type="button">Use link</button>
+						<p id="githubStatus" class="muted" role="status"></p>
+						<div class="fields">
+							<label>Public GitHub URL<input id="repo" placeholder="https://github.com/owner/repository.git" /></label>
+							<label>Full commit SHA<input id="commit" placeholder="40-character SHA" /></label>
+						</div>
+						<label>Files to fetch, one repository path per line<textarea id="githubPaths" rows="3" spellcheck="false" placeholder="Leave empty to check out the full repository"></textarea></label>
+						<small>Include the model, configuration and imported modules. Selected files can total up to 1 MB.</small>
+					</div>
+					<div class="fields">
+						<label>Entry point (path inside source)<input id="entrypoint" value="Counter.tla" /></label>
+						<label
+							>Language<select id="language">
+								<option value="tla">TLA+</option>
+								<option value="pluscal">PlusCal</option>
+								<option value="quint">Quint</option>
+							</select></label
+						>
+					</div>
+					<div id="tlcSettings" class="toolSettings" hidden>
+						<h3>TLC checks</h3>
+						<div class="fields">
+							<label
+								>Execution<select id="tlcMode">
+									<option value="modelcheck">Explore reachable states (model check)</option>
+									<option value="simulate">Random simulation</option>
+								</select></label
+							>
+							<label>Coverage reports (minutes; 0 = off)<input id="tlcCoverage" type="number" min="0" max="120" value="0" /></label>
+							<label>Simulation maximum steps<input id="tlcDepth" type="number" min="1" max="100000" value="20" /></label>
+							<label>Number of sampled behaviors<input id="tlcSimulationRuns" type="number" min="1" max="10000" value="100" /></label>
+							<label>Random seed (optional)<input id="tlcSeed" type="number" min="0" placeholder="Repeatable simulation" /></label>
+						</div>
+						<p class="muted">Coverage counts evaluated actions, not code coverage. Simulation samples behaviors; it does not prove all executions safe. The .cfg file chooses invariants and temporal properties.</p>
+					</div>
+					<div id="apalacheSettings" class="toolSettings" hidden>
+						<h3>Apalache settings</h3>
+						<p class="muted">Choose checks below. Safety executes first; a selected temporal property runs only if earlier checks succeed. Bounded results are not proofs for arbitrary length executions.</p>
+						<div class="checkOptions">
+							<label class="checkChoice"
+								><input type="checkbox" id="apalacheSafety" checked /><span><strong>Safety / invariant</strong><small>Check invariant violations, or inductively prove a candidate</small></span></label
+							><label class="checkChoice"
+								><input type="checkbox" id="apalacheTemporalCheck" /><span><strong>Temporal property</strong><small>Run a separate bounded temporal check after safety</small></span></label
+							>
+						</div>
+						<div class="fields">
+							<label
+								>Mode<select id="apalacheMode">
+									<option value="bounded">Bounded model checking</option>
+									<option value="simulate">Simulation</option>
+									<option value="inductive">Inductive invariant checking</option>
+								</select></label
+							>
+							<label>Maximum steps<input id="apalacheLength" type="number" min="0" max="1000" value="10" /></label>
+							<label>Invariant operator <input id="apalacheInvariant" placeholder="WithinBound" /></label>
+							<label>Safety property (inductive implication, optional)<input id="apalacheProperty" placeholder="Safety" /></label>
+							<label>Temporal property operator <input id="apalacheTemporal" placeholder="EventuallyFinished" /></label>
+							<label>Simulation runs (max) <input id="apalacheMaxRun" type="number" min="1" max="1000" value="20" /></label>
+						</div>
+						<p class="muted">Apalache normally benefits from at least 4096 MB RAM. TLC-style .cfg files are supported. PlusCal should first be translated to TLA+.</p>
+					</div>
+					<div id="quintSettings" class="toolSettings" hidden>
+						<h3>Quint settings</h3>
+						<div class="fields">
+							<label
+								>Command<select id="quintMode">
+									<option value="typecheck">Typecheck</option>
+									<option value="parse">Parse</option>
+									<option value="test">Run tests</option>
+									<option value="run">Simulate</option>
+									<option value="verify">Model check (TLC)</option>
+								</select></label
+							>
+						</div>
+						<p class="muted">Quint uses .qnt files, not TLC .cfg files. Parameter rewriting is not supported for Quint yet. Use separate models to compare values.</p>
+					</div>
+					<div id="tlapsSettings" class="toolSettings" hidden>
+						<h3>TLAPS settings</h3>
+						<p class="muted">Select the built-in <code>proof-counter</code> test, or upload a .tla module containing a THEOREM and PROOF. TLAPS runs <code>tlapm CounterProof.tla</code>. It does not use TLC .cfg files. Check the proof-checking stage and obligations in Run inspection.</p>
+					</div>
+					<details class="detailsBlock" id="flagPicker">
+						<summary>Verifier flags <span class="muted">- documentation and local CLI checks</span></summary>
+						<div class="flagToolbar">
+							<a id="flagDocs" href="#" target="_blank" rel="noopener noreferrer">Open source documentation </a>
+							<p>Descriptions are cached from documentation. Only locally verified, approved flags can be added. No shell commands.</p>
+						</div>
+						<p id="flagStatus" class="muted" role="status">Choose a verifier to check its available options.</p>
+						{% if user.role == 'admin' %}<button type="button" id="refreshFlags">Refresh available flags</button>{% endif %}
+						<div id="flagSuggestions" class="flagSuggestions"></div>
+						<label>Extra arguments (JSON array)<textarea id="customArgs" rows="3" spellcheck="false" placeholder='["--max-steps=20"]'></textarea></label>
+					</details>
+					<details class="detailsBlock" id="configReviewBlock">
+						<summary>Review selected model and configuration</summary>
+						<p class="muted">Review the actual .cfg contents, safety checks, temporal properties, and referenced operators before submitting. This is a static review; only the verifier can confirm full syntax and semantics.</p>
+						<button type="button" id="inspectConfig">Preview &amp; check configuration</button>
+						<p id="configReviewStatus" class="muted" role="status"></p>
+						<div id="configReviewResult" class="configReviewResult" hidden></div>
+					</details>
+					<details class="detailsBlock" id="modelOptions">
+						<summary>Configurations, fault scenarios &amp; parameters</summary>
+						<label>Config files (one path per line; each runs separately)<textarea id="configs" rows="3" placeholder="model/Rounds1.cfg&#10;model/Rounds2.cfg"></textarea></label>
+						<label>Optional model cases (one per line: <code>entrypoint.tla | configA.cfg, configB.cfg</code>)<textarea id="cases" rows="2" placeholder="models/MultipleActiveRounds.tla | configs/rounds.cfg&#10;models/InductiveRounds.tla | configs/inductive.cfg"></textarea></label>
+						<label
+							>Fault scenarios (optional JSON array)
+							<textarea
+								id="faultScenarios"
+								rows="6"
+								spellcheck="false"
+								placeholder='[
+  {"name":"Normal", "parameters":{"FaultsEnabled":0}},
+  {"name":"Fault enabled", "parameters":{"FaultsEnabled":1}}
+]'></textarea>
+						</label>
+						<p class="muted">Faults must be explicitly represented by an operator in the model. This runs one check per scenario; it does not inject operating-system faults into the runner. Try TLC's built-in fault-scenario-counter example.</p>
+						<label>Optional parameters file (if more than one TLA file defines the operator)<input id="parameterFile" placeholder="models/ModelConstants.tla" /></label>
+						<details class="detailsBlock" id="sweepPicker">
+							<summary>Parameter sweeps &amp; multi-run cases <span class="muted">- optional</span></summary>
+							<h3>Parameter sweeps</h3>
+							<p class="muted">Add as many parameters as you need. Ranges and value lists are combined automatically, so two ranges make all pairs.</p>
+							<div id="sweepRows"></div>
+							<button type="button" id="addSweep">Add parameter</button>
+							<label
+								>Exact combinations (optional JSON array)
+								<textarea
+									id="parameterSets"
+									rows="5"
+									spellcheck="false"
+									placeholder='[
+  {"MCTBlocks": 2, "MaxEpoch": 1},
+  {"MCTBlocks": 5, "MaxEpoch": 2}
+]'></textarea>
+							</label>
+							<p class="muted">Use exact combinations when values belong together. Leave this empty for a regular range. If you use both, each exact combination is combined with each sweep value. Do not repeat a parameter name in both fields.</p>
+							<p class="muted">A value list uses one value per line, such as <code>1</code> or <code>{"c1", "c2"}</code>. Up to 100 runs per batch.</p>
+						</details>
+					</details>
+					<details class="detailsBlock">
+						<summary>CPU, memory and timeout limits</summary>
+						<h3 class="subheading">Execution resources</h3>
+						<div class="fields resources">
+							<label>CPU min<input id="cpuMin" type="number" min="1" value="1" /></label>
+							<label>CPU max<input id="cpuMax" type="number" min="1" value="2" /></label>
+							<label>Initial memory MB<input id="memoryMin" type="number" min="256" value="512" /></label>
+							<label>Max memory MB<input id="memoryMax" type="number" min="256" value="4096" /></label>
+							<label>Timeout seconds / run<input id="timeout" type="number" min="1" value="600" /></label>
+						</div>
+					</details>
+					<div id="selectedPlan" class="planPreview"></div>
+					<div class="formBottom">
+						<button type="submit" class="primary">Start batch</button>
+						<span id="runEstimate">1 run in this batch</span>
+						<span id="submitStatus" role="status"></span>
+					</div>
+				</form>
+			</section>
+
+			<section class="card" id="batchesPanel" data-section="runs">
+				<div class="sectionTitle">
+					<div>
+						<h2>Verification batches</h2>
+					</div>
+					<small>Select a batch to see its individual runs.</small>
+				</div>
+				<div class="tableScroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Batch / ID</th>
+								<th>Verifier</th>
+								<th>Status</th>
+								<th>Progress</th>
+								<th>Results</th>
+								<th>Created</th>
+								<th></th>
+							</tr>
+						</thead>
+						<tbody id="jobs"></tbody>
+					</table>
+				</div>
+			</section>
+
+			<section class="card" id="batchPanel" data-section="runs">
+				<div class="sectionTitle">
+					<div>
+						<h2>Batch details: <span id="selectedJob">Choose a batch</span></h2>
+						<div class="idLine" id="batchIdLine"></div>
+					</div>
+					<button id="cancelJob" hidden>Cancel unfinished runs</button>
+				</div>
+				<div class="batchOverview" id="batchOverview">Choose a batch above to see all its runs together.</div>
+				<p class="muted">Each row is one model/configuration/parameter combination. Click Details to see its violation, trace, timing, and retries.</p>
+				<div class="tableScroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Model</th>
+								<th>Config</th>
+								<th>Parameters</th>
+								<th>Status</th>
+								<th>Runner</th>
+								<th>Check</th>
+								<th>Live progress / elapsed</th>
+								<th></th>
+							</tr>
+						</thead>
+						<tbody id="runs"></tbody>
+					</table>
+				</div>
+			</section>
+
+			<section class="card" id="runPanel" data-section="runs">
+				<h2>Run inspection</h2>
+				<div class="utilityRow"><button type="button" id="copyBatchId">Copy batch ID</button><button type="button" id="copyReportCommand">Copy report command</button></div>
+				<div id="details" class="runDetails">
+					<p class="muted">Choose a run to inspect the checked properties, step counts, counterexample, and diagnostics.</p>
+				</div>
+			</section>
+
+			<section class="card" id="runnersPanel" data-section="runners">
+				<h2>Runners</h2>
+				<div class="tableScroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Runner</th>
+								<th>Status</th>
+								<th>Host / platform</th>
+								<th>Installed images</th>
+								<th>Reserved CPU</th>
+								<th>Reserved RAM</th>
+								<th>Stats</th>
+							</tr>
+						</thead>
+						<tbody id="runners"></tbody>
+					</table>
+				</div>
+				<pre id="runnerDetails" hidden></pre>
+			</section>
+			{% if user.role == 'admin' %}
+			<section class="card" id="updatesPanel" data-section="verifiers" hidden>
+				<h2>Verifier updates</h2>
+				<p class="muted">Set the default for new batches. Queued runs and retries keep their original version.</p>
+				<form id="updateForm" hidden>
+					<div class="versionFields">
+						<label>Verifier<select id="updateName"></select></label>
+						<label>Update mode<select id="updateMode"></select></label>
+						<label id="pinField">Version<select id="pinVersion"></select></label>
+						<label id="releaseField" hidden>Release number<input id="releaseNumber" placeholder="1.2.3" maxlength="20" autocomplete="off" /></label>
+						<button class="primary" id="applyPolicy" type="submit">Save default</button>
+					</div>
+					<p class="muted" id="updateHelp"></p>
+				</form>
+				<div class="updateSummary" role="status">
+					<strong id="activeVersion">Loading versions...</strong>
+					<span id="updateState"></span>
+					<span id="updateDetail"></span>
+				</div>
+				<p id="updateError" role="alert" hidden></p>
+			</section>
+			{% endif %}
+			<section class="card" id="verifiersPanel" data-section="verifiers">
+				<h2>Available verifiers</h2>
+				<div class="tableScroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Name</th>
+								<th>Version</th>
+								<th>Default</th>
+								<th>Built-in tests</th>
+							</tr>
+						</thead>
+						<tbody id="verifiers"></tbody>
+					</table>
+				</div>
+				{% if user.role == 'admin' %}
+				<details class="detailsBlock">
+					<summary>Flag documentation sources - admin only</summary>
+					<p class="muted">Use an approved public HTTPS documentation page. Existing verifiers can use a different source without editing Python code. Cached descriptions remain available if the page goes offline. New flags must still be approved in the code before they can be executed.</p>
+					<form id="sourceForm">
+						<div class="fields">
+							<label>Verifier<select id="sourceVerifier"></select></label>
+							<label>Documentation URL<input id="sourceUrl" type="url" required placeholder="https://apalache-mc.org/docs/apalache/running.html" /></label>
+						</div>
+						<button type="submit">Save documentation source</button> <span id="sourceStatus" role="status"></span>
+					</form>
+				</details>
+				<details class="detailsBlock" id="addVerifier">
+					<summary>Add a verifier <span class="muted">- admin only</span></summary>
+					<p class="muted">Build the verifier image on each runner host first. Registration never executes a shell command and only accepts local <code>verification/</code> images.</p>
+					<details class="detailsBlock">
+						<summary>Check for updates / register another version (admin)</summary>
+						<p class="muted">This check only looks up the official release. Register a manually built image here or choose automatic updates above.</p>
+						<label>Registered verifier<select id="upgradeVerifier"></select></label>
+						<button type="button" id="checkUpstream">Check official latest release</button>
+						<pre id="upstreamInfo"></pre>
+						<form id="upgradeForm">
+							<div class="fields">
+								<label>New version<input id="upgradeVersion" required placeholder="0.59.0" /></label>
+								<label>Locally installed Docker image<input id="upgradeImage" required placeholder="verification/apalache:0.59.0" /></label>
+							</div>
+							<button type="submit">Register installed version</button>
+						</form>
+						<p id="upgradeStatus" role="status"></p>
+					</details>
+					<form id="verifierForm">
+						<div class="fields">
+							<label>Verifier name<input id="regName" required placeholder="my-checker" /></label><label>Version<input id="regVersion" required placeholder="1.0.0" /></label>
+						</div>
+						<label>Docker image tag<input id="regImage" required placeholder="verification/my-checker:1.0.0" /></label>
+						<label>Flag documentation URL (optional)<input id="regDocsUrl" type="url" placeholder="https://raw.githubusercontent.com/.../CLI.md" /></label>
+						<div class="fields resources">
+							<label>Max CPUs<input id="regCpu" type="number" value="4" min="1" /></label><label>Max RAM (MB)<input id="regMemory" type="number" value="8192" min="256" /></label><label>Max time (s)<input id="regTimeout" type="number" value="3600" min="1" /></label>
+						</div>
+						<fieldset class="platformChoices">
+							<legend>Supported runner architectures</legend>
+							<p class="muted">Select the runners that can run this image. On Apple Silicon, choose ARM64 for the local runner.</p>
+							<div class="checkOptions">
+								<label class="checkChoice">
+									<input type="checkbox" id="regArm" name="platforms" value="linux/arm64" checked />
+									<span><strong>ARM64 (Apple Silicon)</strong><small>linux/arm64</small></span>
+								</label>
+								<label class="checkChoice">
+									<input type="checkbox" id="regAmd" name="platforms" value="linux/amd64" checked />
+									<span><strong>x86-64 (Intel and AMD)</strong><small>linux/amd64</small></span>
+								</label>
+							</div>
+						</fieldset>
+						<div class="formBottom"><button type="submit" class="primary">Register verifier</button><span id="registerStatus" role="status"></span></div>
+					</form>
+					<h3>Equivalent commands</h3>
+					<pre id="registerCommands"></pre>
+					<p class="muted">The image must implement the platform verifier contract (<code>/run.py</code>, <code>/job/job.json</code>, and <code>/job/result.json</code>). Registration does not install images remotely.</p>
+				</details>
+				{% endif %}
+			</section>
+			{% if user.role == 'admin' %}
+			<section class="card" id="accessPanel" data-section="access">
+				<div class="sectionTitle">
+					<div>
+						<h2>Access management</h2>
+						<p class="muted">Create accounts, set expiration, rotate API keys, and revoke access. Tokens are shown only when issued.</p>
+					</div>
+				</div>
+				<form id="createUserForm" class="accessCreate">
+					<label>User or CI account name<input id="newUserName" required maxlength="64" placeholder="ci-gitlab" /></label>
+					<label
+						>Role<select id="newUserRole">
+							<option value="user">User</option>
+							<option value="operator">Operator</option>
+							<option value="admin">Administrator</option>
+						</select></label
+					>
+					<label>Access for (days; empty = no expiration)<input id="newUserDays" type="number" min="1" max="3650" placeholder="30" /></label>
+					<button type="submit" class="primary">Create access</button>
+				</form>
+				<div id="newUserStatus" role="status"></div>
+				<div id="issuedKeyBox" hidden class="issuedKey">
+					<strong>New API key - copy now, it will not be shown again</strong>
+					<pre id="issuedKey"></pre>
+					<button type="button" id="copyIssuedKey">Copy key</button>
+				</div>
+				<div class="tableScroll">
+					<table>
+						<thead>
+							<tr>
+								<th>Account</th>
+								<th>Role</th>
+								<th>Access</th>
+								<th>Expires</th>
+								<th>Manage</th>
+							</tr>
+						</thead>
+						<tbody id="users"></tbody>
+					</table>
+				</div>
+				<p class="muted">Revocation invalidates the key immediately and blocks existing sessions on subsequent requests. It does not erase a user's completed jobs.</p>
+			</section>
+			{% endif %}
+			<section class="card" data-section="metrics" id="metricsPanel">
+				<div class="sectionTitle">
+					<div>
+						<h2>Resource usage and performance</h2>
+						<p class="muted">Reservations and measured Docker usage are reported separately.</p>
+					</div>
+					<button type="button" id="downloadMetrics">Download JSON</button>
+				</div>
+				<label
+					>History window<select id="metricHours">
+						<option value="1">Last hour</option>
+						<option value="24" selected>Last 24 hours</option>
+						<option value="168">Last 7 days</option>
+					</select></label
+				>
+				<div id="platformMetrics"></div>
+				<p class="muted" id="metricsNote"></p>
+				<p class="muted">Sampled peaks may miss short spikes. CPU and memory usage are for verifier containers, not macOS or the whole physical host. Use the resource collection script for controller, database and runner overhead.</p>
+			</section>
+			<section class="card" id="integrationsPanel" data-section="integrations">
+				<h2>API &amp; automation</h2>
+				<p class="muted">Use an API key in the <code>X-API-Key</code> header. The same endpoints work from GitHub Actions, GitLab CI, Gitea Actions, or a local script.</p>
+				<div class="linkPills"><a href="/docs" target="_blank" rel="noopener noreferrer">Swagger API reference </a><a href="/redoc" target="_blank" rel="noopener noreferrer">ReDoc </a><a href="/openapi.json" target="_blank" rel="noopener noreferrer">OpenAPI JSON </a></div>
+				<h3>Submit a job</h3>
+				<pre>
+curl -fsS "$VERIFY_URL/api/v1/jobs" \
+  -H "X-API-Key: $VERIFY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  --data-binary @verification-job.json</pre
+				>
+				<h3>Get results for CI</h3>
+				<pre>
+curl -fsS "$VERIFY_URL/api/v1/jobs/$BATCH_ID/report" \
+  -H "X-API-Key: $VERIFY_API_KEY" | jq</pre
+				>
+				<h3>Inspect an individual run</h3>
+				<pre>
+curl -fsS "$VERIFY_URL/api/v1/jobs/$BATCH_ID/runs/$RUN_ID" \
+  -H "X-API-Key: $VERIFY_API_KEY" | jq</pre
+				>
+				<p>The report includes <code>batch_id</code>, every <code>run.id</code>, status, conclusion, metrics, counterexample traces, and errors. Conclusions: <code>pending</code>, <code>success</code>, <code>violation</code>, <code>error</code>, <code>cancelled</code>.</p>
+				<p class="muted">Store <code>VERIFY_API_KEY</code> in your CI provider's secret store, not in the repository. A dedicated, expiring <strong>user</strong> account is recommended for CI jobs.</p>
+			</section>
+		</main>
+		<script src="/static/app.js"></script>
+	</body>
+</html>

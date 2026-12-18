@@ -1,0 +1,6 @@
+{
+  "source": {"type": "builtin", "name": "fault-scenario-counter"},
+  "verifier": {"name": "tlc", "version": "dev"},
+  "verification": {"name": "Load test", "entrypoint": "FaultCounter.tla", "configs": ["FaultCounter.cfg"], "tlc": {"mode": "simulate", "simulation_runs": 1000, "simulation_depth": 30, "seed": 42}},
+  "resources": {"cpu_min": 1, "cpu_max": 1, "memory_min_mb": 1024, "memory_max_mb": 2048, "timeout_seconds": 180}
+}

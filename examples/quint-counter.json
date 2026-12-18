@@ -1,0 +1,12 @@
+{
+  "source": {"type": "builtin", "name": "counter-safe"},
+  "verifier": {"name": "quint", "version": "0.32.0"},
+  "verification": {
+    "name": "Quint counter simulation",
+    "language": "quint",
+    "entrypoint": "Counter.qnt",
+    "quint": {"mode": "run", "backend": "tlc"},
+    "custom_args": ["--invariant=safe", "--max-steps=10", "--max-samples=100"]
+  },
+  "resources": {"cpu_min": 1, "cpu_max": 2, "memory_min_mb": 512, "memory_max_mb": 4096, "timeout_seconds": 120}
+}

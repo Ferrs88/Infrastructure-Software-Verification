@@ -1,0 +1,6 @@
+-r controller/requirements.txt
+-r runner/requirements.txt
+pytest>=8,<10
+starlette>=1.6,<2
+httpx2>=2,<3
+anyio>=4.16,<5

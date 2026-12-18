@@ -1,0 +1,17 @@
+{
+  "source": {"type": "builtin", "name": "epoch-counter"},
+  "verifier": {"name": "tlc", "version": "dev"},
+  "verification": {
+    "entrypoint": "EpochCounter.tla",
+    "language": "tla",
+    "configs": ["EpochCounter.cfg"],
+    "sweeps": {"MaxEpoch": {"start": 1, "stop": 10, "step": 1}}
+  },
+  "resources": {
+    "cpu_min": 1,
+    "cpu_max": 2,
+    "memory_min_mb": 512,
+    "memory_max_mb": 4096,
+    "timeout_seconds": 120
+  }
+}

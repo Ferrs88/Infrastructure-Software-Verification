@@ -1,0 +1,58 @@
+x-worker: &worker
+  build: ./runner
+  volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+  depends_on:
+    - controller
+
+x-runner-env: &runner-env
+  RUNNER_KEY: ${REPORT_RUNNER_KEY:?Use scripts/report.py}
+  CONTROLLER_URL: http://controller:8000
+  RUNNER_CPU: "1"
+  HEARTBEAT_INTERVAL_SECONDS: "2"
+  RUNNER_ALLOW_VERIFIER_UPDATES: "false"
+
+services:
+  tests:
+    image: python:3.12-slim
+    working_dir: /project
+    volumes:
+      - ./requirements-dev.txt:/project/requirements-dev.txt:ro
+      - ./controller:/project/controller:ro
+      - ./runner:/project/runner:ro
+      - ./scripts:/project/scripts:ro
+      - ./tests:/project/tests:ro
+      - ./examples:/project/examples:ro
+      - ./verifiers:/project/verifiers:ro
+    command: ["sh", "-ec", "pip install --quiet -r requirements-dev.txt && python -B -m pytest -q -W error -p no:cacheprovider"]
+  controller:
+    build: ./controller
+    environment:
+      DATABASE_URL: sqlite:////data/report.db
+      ADMIN_API_KEY: ${REPORT_ADMIN_KEY:?Use scripts/report.py}
+      FLASK_SECRET_KEY: ${REPORT_SECRET:?Use scripts/report.py}
+      RUNNER_KEY: ${REPORT_RUNNER_KEY:?Use scripts/report.py}
+      SCHEDULER_PLACEMENT: best_fit
+      SCHEDULER_INTERVAL_SECONDS: "1"
+      MAX_MEMORY_ATTEMPTS: "2"
+    ports:
+      - "127.0.0.1:8010:8000"
+    volumes:
+      - report-data:/data
+  runner-small:
+    <<: *worker
+    environment:
+      <<: *runner-env
+      RUNNER_NAME: runner-small
+      RUNNER_URL: http://runner-small:8001
+      RUNNER_MEMORY_MB: "256"
+  runner-large:
+    <<: *worker
+    environment:
+      <<: *runner-env
+      RUNNER_NAME: runner-large
+      RUNNER_URL: http://runner-large:8001
+      RUNNER_MEMORY_MB: "2048"
+
+volumes:
+  report-data:

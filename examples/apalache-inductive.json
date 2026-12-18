@@ -1,0 +1,12 @@
+{
+  "source": {"type": "builtin", "name": "counter-safe"},
+  "verifier": {"name": "apalache", "version": "0.58.3"},
+  "verification": {
+    "name": "Apalache - inductive counter",
+    "language": "tla",
+    "entrypoint": "ApalacheCounter.tla",
+    "configs": ["ApalacheCounter.cfg"],
+    "apalache": {"mode": "inductive", "invariant": "CounterInv", "property": "WithinBound"}
+  },
+  "resources": {"cpu_min": 1, "cpu_max": 2, "memory_min_mb": 4096, "memory_max_mb": 8192, "timeout_seconds": 300}
+}

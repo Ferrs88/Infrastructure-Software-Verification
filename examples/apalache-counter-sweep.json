@@ -1,0 +1,13 @@
+{
+  "source": {"type": "builtin", "name": "counter-violation"},
+  "verifier": {"name": "apalache", "version": "0.58.3"},
+  "verification": {
+    "name": "Apalache - bounded counter sweep",
+    "language": "tla",
+    "entrypoint": "ApalacheCounter.tla",
+    "configs": ["ApalacheCounter.cfg"],
+    "sweeps": {"MaxEpoch": {"start": 1, "stop": 5, "step": 1}},
+    "apalache": {"mode": "bounded", "length": 10}
+  },
+  "resources": {"cpu_min": 1, "cpu_max": 2, "memory_min_mb": 4096, "memory_max_mb": 8192, "timeout_seconds": 300}
+}

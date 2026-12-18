@@ -1,0 +1,10 @@
+services:
+  runner:
+    build: ./runner
+    env_file: ./env/runner.env
+    ports:
+      - "${RUNNER_BIND:-0.0.0.0}:${RUNNER_PORT:-8001}:8001"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./verifiers:/opt/verifiers:ro
+    restart: unless-stopped

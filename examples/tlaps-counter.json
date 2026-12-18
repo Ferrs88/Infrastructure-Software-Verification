@@ -1,0 +1,10 @@
+{
+  "source": {"type": "builtin", "name": "proof-counter"},
+  "verifier": {"name": "tlaps", "version": "1.6.0-pre"},
+  "verification": {
+    "name": "TLAPS counter proof",
+    "language": "tla",
+    "entrypoint": "CounterProof.tla"
+  },
+  "resources": {"cpu_min": 1, "cpu_max": 2, "memory_min_mb": 512, "memory_max_mb": 4096, "timeout_seconds": 120}
+}
