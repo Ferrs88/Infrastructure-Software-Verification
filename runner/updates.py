@@ -55,17 +55,27 @@ def install_image(client, data, platform, smoke_test):
     version = data.get("version")
     staging = "verifier-build:" + uuid.uuid4().hex
     command = build_command(name, version, data.get("sha256"), platform, staging)
+
     repository = "verification/" + name
     tag = repository + ":" + version
     image = installed(client, tag)
-    if image:
+
+    if image is not None:
         smoke_test(name, image.id)
         return tag
+
     try:
-        subprocess.run(command, check=True)
+        subprocess.run(command, check=True, timeout=900)
         image = client.images.get(staging)
-        image.tag(repository, version)
+
         smoke_test(name, image.id)
+
+        if installed(client, tag) is not None:
+            raise ValueError("Image appeared during the build. Check the local tag and try again.")
+
+        if not image.tag(repository, tag=version):
+            raise ValueError("Could not tag the tested image")
+
         return tag
     finally:
         try:
